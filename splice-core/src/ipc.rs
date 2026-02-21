@@ -1,6 +1,8 @@
 use crate::peer_id::PeerId;
 use serde::{Deserialize, Serialize};
 
+pub const IPC_PATH: &str = "/tmp/splice.ipc";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum IpcRequest {
     /// Connect to a remote Ethereum Node

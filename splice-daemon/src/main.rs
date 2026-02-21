@@ -1,11 +1,12 @@
 use anyhow::Result;
 use futures::StreamExt;
-use splice_core::{codec::LengthDelimitedCodec, ipc::IpcRequest};
+use splice_core::{
+    codec::LengthDelimitedCodec,
+    ipc::{IPC_PATH, IpcRequest},
+};
 use std::fs;
 use tokio::net::{UnixListener, UnixStream};
 use tokio_util::codec::Framed;
-
-const IPC_PATH: &str = "/tmp/splice.ipc";
 
 #[tokio::main]
 async fn main() -> Result<()> {
