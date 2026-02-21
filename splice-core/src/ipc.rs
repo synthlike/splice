@@ -1,5 +1,7 @@
 use crate::peer_id::PeerId;
+use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum IpcRequest {
     /// Connect to a remote Ethereum Node
     Connect { target: String },
@@ -11,6 +13,7 @@ pub enum IpcRequest {
     Disconnect,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum IpcResponse {
     /// Generic success
     Ok,

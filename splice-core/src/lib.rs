@@ -1,3 +1,3 @@
-mod codec;
-mod ipc;
-mod peer_id;
+pub mod codec;
+pub mod ipc;
+pub mod peer_id;
