@@ -1,12 +1,10 @@
-mod manager;
-mod session;
-
 use anyhow::Result;
 use futures::{SinkExt, StreamExt};
 use splice_core::{
     codec::LengthDelimitedCodec,
     ipc::{IPC_PATH, IpcRequest, IpcResponse},
 };
+use splice_daemon::manager::{Manager, ManagerCommand};
 use std::fs;
 use tokio::{
     net::{UnixListener, UnixStream},
@@ -15,8 +13,6 @@ use tokio::{
 use tokio_util::codec::Framed;
 use tracing::{debug, error, info, warn};
 use tracing_subscriber::EnvFilter;
-
-use crate::manager::{Manager, ManagerCommand};
 
 #[tokio::main]
 async fn main() -> Result<()> {
