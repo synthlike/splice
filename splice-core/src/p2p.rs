@@ -136,7 +136,7 @@ impl Default for Hello {
         Self {
             protocol_version: 5,
             client_id: format!("splice/v{}", env!("CARGO_PKG_VERSION")),
-            capabilities: vec![Capability::new("eth", 68)],
+            capabilities: vec![Capability::new("eth", 68), Capability::new("eth", 69)],
             listen_port: 0,
             node_id: bytes::Bytes::from(vec![0u8; 64]),
         }

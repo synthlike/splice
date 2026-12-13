@@ -17,6 +17,7 @@ pub const ETH_GET_POOLED_TRANSACTIONS_MSG_ID: u8 = 0x09;
 pub const ETH_POOLED_TRANSACTIONS_MSG_ID: u8 = 0x0a;
 pub const ETH_GET_RECEIPTS_MSG_ID: u8 = 0x0f;
 pub const ETH_RECEIPTS_MSG_ID: u8 = 0x10;
+pub const ETH_BLOCK_RANGE_UPDATE_MSG_ID: u8 = 0x11;
 
 pub fn eth_msg_name(relative_id: u8) -> &'static str {
     match relative_id {
@@ -33,8 +34,47 @@ pub fn eth_msg_name(relative_id: u8) -> &'static str {
         ETH_POOLED_TRANSACTIONS_MSG_ID => "PooledTransactions",
         ETH_GET_RECEIPTS_MSG_ID => "GetReceipts",
         ETH_RECEIPTS_MSG_ID => "Receipts",
+        ETH_BLOCK_RANGE_UPDATE_MSG_ID => "BlockRangeUpdate",
         _ => "UnknownEth",
     }
+}
+
+/// Extract the leading `request_id` from an eth/66+ RLP-encoded request `[request_id, ...]`.
+pub fn decode_request_id(mut payload: &[u8]) -> alloy_rlp::Result<u64> {
+    let header = Header::decode(&mut payload)?;
+    if !header.list {
+        return Err(alloy_rlp::Error::UnexpectedString);
+    }
+    u64::decode(&mut payload)
+}
+
+/// Encode an empty eth/66+ response `[request_id, []]`.
+pub fn encode_empty_response(request_id: u64) -> Vec<u8> {
+    let empty_list = crate::p2p::EMPTY_RLP_LIST;
+    let payload_length = request_id.length() + empty_list.len();
+    let mut out = Vec::with_capacity(1 + payload_length);
+    Header {
+        list: true,
+        payload_length,
+    }
+    .encode(&mut out);
+    request_id.encode(&mut out);
+    out.extend_from_slice(&empty_list);
+    out
+}
+
+/// If `relative_id` is an `eth` request message, return `(reply_relative_id, empty_response_rlp)`
+/// matching the incoming `request_id`.
+pub fn auto_reply_for_eth_request(relative_id: u8, payload: &[u8]) -> Option<(u8, Vec<u8>)> {
+    let reply_id = match relative_id {
+        ETH_GET_BLOCK_HEADERS_MSG_ID => ETH_BLOCK_HEADERS_MSG_ID,
+        ETH_GET_BLOCK_BODIES_MSG_ID => ETH_BLOCK_BODIES_MSG_ID,
+        ETH_GET_POOLED_TRANSACTIONS_MSG_ID => ETH_POOLED_TRANSACTIONS_MSG_ID,
+        ETH_GET_RECEIPTS_MSG_ID => ETH_RECEIPTS_MSG_ID,
+        _ => return None,
+    };
+    let request_id = decode_request_id(payload).ok()?;
+    Some((reply_id, encode_empty_response(request_id)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, RlpEncodable, RlpDecodable)]
@@ -195,5 +235,31 @@ mod tests {
         msg.encode(&mut buf);
         let decoded = GetBlockBodies::decode(&mut buf.as_slice()).unwrap();
         assert_eq!(msg, decoded);
+    }
+
+    #[test]
+    fn test_auto_reply_for_eth_requests() {
+        let req = GetBlockHeaders {
+            request_id: 99,
+            request: GetBlockHeadersRequest {
+                origin: BlockHashOrNumber::Number(0),
+                amount: 1,
+                skip: 0,
+                reverse: false,
+            },
+        };
+        let mut buf = Vec::new();
+        req.encode(&mut buf);
+
+        let (reply_id, reply_payload) =
+            auto_reply_for_eth_request(ETH_GET_BLOCK_HEADERS_MSG_ID, &buf).unwrap();
+        assert_eq!(reply_id, ETH_BLOCK_HEADERS_MSG_ID);
+        // RLP for [99 (0x63), [] (0xc0)] => 0xc2 0x63 0xc0
+        assert_eq!(reply_payload, vec![0xc2, 0x63, 0xc0]);
+        assert_eq!(decode_request_id(&reply_payload).unwrap(), 99);
+
+        // Non-request message returns None
+        assert!(auto_reply_for_eth_request(ETH_STATUS_MSG_ID, &buf).is_none());
+        assert!(auto_reply_for_eth_request(ETH_BLOCK_HEADERS_MSG_ID, &buf).is_none());
     }
 }

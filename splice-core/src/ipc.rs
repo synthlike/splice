@@ -39,6 +39,9 @@ pub enum IpcRequest {
         /// Automatically mirror the peer's `eth` Status message when received.
         #[serde(default = "default_true")]
         auto_eth_status: bool,
+        /// Automatically reply with empty responses to incoming `eth` request messages.
+        #[serde(default = "default_true")]
+        auto_reply: bool,
     },
     /// Send a P2P/subprotocol message to the connected peer
     Send {

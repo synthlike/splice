@@ -6,7 +6,7 @@ use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use splice_core::{
     enode::Enode,
-    eth::ETH_STATUS_MSG_ID,
+    eth::{ETH_STATUS_MSG_ID, auto_reply_for_eth_request, eth_msg_name},
     ipc::{CompressionMode, Direction, MessageTarget, PeerEvent},
     p2p::{
         Capability, DISCONNECT_MSG_ID, Disconnect, DisconnectReason, EMPTY_RLP_LIST, HELLO_MSG_ID,
@@ -52,6 +52,7 @@ pub struct PeerSession {
     info: SessionInfo,
     use_snappy: bool,
     auto_eth_status: bool,
+    auto_reply: bool,
     eth_status_sent: bool,
     cmd_rx: mpsc::Receiver<SessionCommand>,
     events_tx: broadcast::Sender<PeerEvent>,
@@ -63,6 +64,7 @@ impl PeerSession {
         enode: Enode,
         capabilities: Vec<Capability>,
         auto_eth_status: bool,
+        auto_reply: bool,
         cmd_rx: mpsc::Receiver<SessionCommand>,
         events_tx: broadcast::Sender<PeerEvent>,
         on_close: oneshot::Sender<PeerId>,
@@ -151,6 +153,7 @@ impl PeerSession {
             info: info.clone(),
             use_snappy,
             auto_eth_status,
+            auto_reply,
             eth_status_sent: false,
             cmd_rx,
             events_tx,
@@ -318,6 +321,29 @@ impl PeerSession {
                 warn!(error = %e, "Failed to mirror eth Status");
             } else {
                 self.eth_status_sent = true;
+            }
+        }
+
+        // Auto-reply with empty responses to incoming `eth` request messages
+        if self.auto_reply
+            && protocol.as_deref() == Some("eth")
+            && let Some(rel_id) = relative_id
+            && let Some((reply_rel_id, reply_payload)) =
+                auto_reply_for_eth_request(rel_id, &payload)
+            && let Some(reply_msg_id) =
+                resolve_outgoing_msg_id(&self.info.negotiated, "eth", reply_rel_id)
+        {
+            info!(
+                req = eth_msg_name(rel_id),
+                reply = eth_msg_name(reply_rel_id),
+                reply_msg_id = format!("0x{reply_msg_id:02x}"),
+                "Auto-replying to eth request with empty response"
+            );
+            if let Err(e) = self
+                .send_frame(reply_msg_id, &reply_payload, CompressionMode::Auto)
+                .await
+            {
+                warn!(error = %e, "Failed to send auto-reply");
             }
         }
 

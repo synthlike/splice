@@ -1,0 +1,39 @@
+services:
+  geth:
+    image: ethereum/client-go:stable
+    container_name: splice-geth
+    command:
+      - --sepolia
+      - --nodiscover
+      - --maxpeers=25
+      - --port=30303
+      - --nat=extip:127.0.0.1
+      - --http
+      - --http.addr=0.0.0.0
+      - --http.port=8545
+      - --http.api=admin,eth,net,debug
+      - --http.vhosts=*
+      - --datadir=/tmp/geth-lab
+    ports:
+      - "127.0.0.1:30303:30303"
+      - "127.0.0.1:8545:8545"
+
+  reth:
+    image: ghcr.io/paradigmxyz/reth:latest
+    container_name: splice-reth
+    command:
+      - node
+      - --chain=sepolia
+      - --disable-discovery
+      - --max-inbound-peers=25
+      - --addr=0.0.0.0
+      - --port=30304
+      - --nat=extip:127.0.0.1
+      - --http
+      - --http.addr=0.0.0.0
+      - --http.port=8545
+      - --http.api=admin,eth,net,debug
+      - --datadir=/tmp/reth-lab
+    ports:
+      - "127.0.0.1:30304:30304"
+      - "127.0.0.1:8546:8545"

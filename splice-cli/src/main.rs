@@ -45,6 +45,9 @@ enum Commands {
         /// Disable automatic mirroring of the peer's eth Status message
         #[arg(long)]
         no_eth_status: bool,
+        /// Disable automatic empty replies to incoming eth request messages
+        #[arg(long)]
+        no_auto_reply: bool,
     },
     /// Check the status of the daemon
     Status,
@@ -220,6 +223,7 @@ async fn main() -> Result<()> {
             target,
             capabilities,
             no_eth_status,
+            no_auto_reply,
         } => {
             let caps = match capabilities {
                 Some(list) => Some(parse_capabilities(&list)?),
@@ -229,6 +233,7 @@ async fn main() -> Result<()> {
                 target,
                 capabilities: caps,
                 auto_eth_status: !no_eth_status,
+                auto_reply: !no_auto_reply,
             })
             .await?;
         }

@@ -5,7 +5,9 @@ use futures::{SinkExt, StreamExt};
 use reth_ecies::stream::ECIESStream;
 use splice_core::{
     eth::{
-        ETH_GET_BLOCK_BODIES_MSG_ID, ETH_STATUS_MSG_ID, EthStatus, ForkId, GetBlockBodies,
+        BlockHashOrNumber, ETH_BLOCK_HEADERS_MSG_ID, ETH_GET_BLOCK_BODIES_MSG_ID,
+        ETH_GET_BLOCK_HEADERS_MSG_ID, ETH_STATUS_MSG_ID, EthStatus, ForkId, GetBlockBodies,
+        GetBlockHeaders, GetBlockHeadersRequest, decode_request_id,
     },
     ipc::{CompressionMode, IpcRequest, IpcResponse, MessageTarget, PeerEvent},
     p2p::{
@@ -137,6 +139,32 @@ async fn test_full_rlpx_session_lifecycle() {
             expected_status_clone
         );
 
+        // 4b. Send eth GetBlockHeaders and expect automatic empty BlockHeaders reply
+        let mut hdr_req_buf = Vec::new();
+        GetBlockHeaders {
+            request_id: 99,
+            request: GetBlockHeadersRequest {
+                origin: BlockHashOrNumber::Number(0),
+                amount: 1,
+                skip: 0,
+                reverse: false,
+            },
+        }
+        .encode(&mut hdr_req_buf);
+        ecies
+            .send(encode_frame(
+                0x10 + ETH_GET_BLOCK_HEADERS_MSG_ID,
+                &hdr_req_buf,
+                true,
+            ))
+            .await
+            .unwrap();
+        let reply_frame = ecies.next().await.unwrap().unwrap();
+        let (reply_id, reply_payload) = decode_frame(&reply_frame, true);
+        assert_eq!(reply_id, 0x10 + ETH_BLOCK_HEADERS_MSG_ID);
+        assert_eq!(decode_request_id(&reply_payload).unwrap(), 99);
+        assert_eq!(reply_payload, vec![0xc2, 0x63, 0xc0]);
+
         // 5. Receive structured eth GetBlockBodies (resolved to 0x15, Snappy-compressed)
         let bodies_frame = ecies.next().await.unwrap().unwrap();
         let (bodies_id, bodies_payload) = decode_frame(&bodies_frame, true);
@@ -180,6 +208,7 @@ async fn test_full_rlpx_session_lifecycle() {
             target: enode_url,
             capabilities: None,
             auto_eth_status: true,
+            auto_reply: true,
         },
     )
     .await;
@@ -204,9 +233,10 @@ async fn test_full_rlpx_session_lifecycle() {
         other => panic!("unexpected status response: {other:?}"),
     }
 
-    // Wait until PeerSession has received and auto-mirrored eth Status (deterministic ordering)
+    // Wait until PeerSession has received and auto-replied to GetBlockHeaders (deterministic ordering)
     let mut saw_connected = false;
     let mut saw_mirrored_status = false;
+    let mut saw_auto_reply = false;
     while let Ok(Ok(ev)) = time::timeout(Duration::from_secs(3), events.recv()).await {
         match ev {
             PeerEvent::Connected { peer, .. } if peer == server_peer_id => {
@@ -219,6 +249,14 @@ async fn test_full_rlpx_session_lifecycle() {
                 ..
             } if proto == "eth" => {
                 saw_mirrored_status = true;
+            }
+            PeerEvent::Message {
+                direction: splice_core::ipc::Direction::Out,
+                protocol: Some(ref proto),
+                relative_id: Some(ETH_BLOCK_HEADERS_MSG_ID),
+                ..
+            } if proto == "eth" => {
+                saw_auto_reply = true;
                 break;
             }
             _ => {}
@@ -226,6 +264,7 @@ async fn test_full_rlpx_session_lifecycle() {
     }
     assert!(saw_connected, "expected Connected event");
     assert!(saw_mirrored_status, "expected auto-mirrored eth Status");
+    assert!(saw_auto_reply, "expected auto-reply BlockHeaders");
 
     // Send structured eth GetBlockBodies
     let mut bodies_payload = Vec::new();
@@ -322,6 +361,7 @@ async fn test_handshake_disconnect_returns_error() {
             target: enode_url,
             capabilities: None,
             auto_eth_status: true,
+            auto_reply: true,
         },
     )
     .await;

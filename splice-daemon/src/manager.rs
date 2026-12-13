@@ -80,7 +80,11 @@ impl Manager {
                 target,
                 capabilities,
                 auto_eth_status,
-            } => self.handle_connect(target, capabilities, auto_eth_status).await,
+                auto_reply,
+            } => {
+                self.handle_connect(target, capabilities, auto_eth_status, auto_reply)
+                    .await
+            }
 
             IpcRequest::Send {
                 target,
@@ -155,6 +159,7 @@ impl Manager {
         target: String,
         capabilities: Option<Vec<Capability>>,
         auto_eth_status: bool,
+        auto_reply: bool,
     ) -> IpcResponse {
         if let Some(existing) = &self.active_session {
             return IpcResponse::Error(format!(
@@ -168,7 +173,8 @@ impl Manager {
             Err(e) => return IpcResponse::Error(format!("invalid enode: {e}")),
         };
 
-        let caps = capabilities.unwrap_or_else(|| vec![Capability::new("eth", 68)]);
+        let caps = capabilities
+            .unwrap_or_else(|| vec![Capability::new("eth", 68), Capability::new("eth", 69)]);
         let (cmd_tx, cmd_rx) = mpsc::channel(64);
         let (close_tx, close_rx) = oneshot::channel();
 
@@ -176,6 +182,7 @@ impl Manager {
             enode,
             caps,
             auto_eth_status,
+            auto_reply,
             cmd_rx,
             self.events_tx.clone(),
             close_tx,
