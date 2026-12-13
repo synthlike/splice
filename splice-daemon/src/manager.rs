@@ -134,7 +134,10 @@ impl Manager {
                     let (tx, rx) = oneshot::channel();
                     let _ = session
                         .cmd_tx
-                        .send(SessionCommand::Disconnect { reason, resp_tx: tx })
+                        .send(SessionCommand::Disconnect {
+                            reason,
+                            resp_tx: tx,
+                        })
                         .await;
                     match rx.await {
                         Ok(Ok(())) => IpcResponse::Ok,
@@ -196,7 +199,9 @@ impl Manager {
                 });
                 tokio::spawn(async move {
                     if let Ok(peer) = close_rx.await {
-                        let _ = manager_tx.send(ManagerCommand::SessionClosed { peer }).await;
+                        let _ = manager_tx
+                            .send(ManagerCommand::SessionClosed { peer })
+                            .await;
                     }
                 });
 

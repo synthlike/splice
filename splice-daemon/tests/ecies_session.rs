@@ -112,7 +112,10 @@ async fn test_full_rlpx_session_lifecycle() {
         };
         let mut buf = Vec::new();
         server_hello.encode(&mut buf);
-        ecies.send(encode_frame(HELLO_MSG_ID, &buf, false)).await.unwrap();
+        ecies
+            .send(encode_frame(HELLO_MSG_ID, &buf, false))
+            .await
+            .unwrap();
 
         // 3. Send Ping (Snappy-compressed) and expect automatic Pong
         ecies
@@ -319,15 +322,19 @@ async fn test_full_rlpx_session_lifecycle() {
     // Manager should clear active_session once PeerSession exits
     let mut disconnected_in_manager = false;
     for _ in 0..20 {
-        if let IpcResponse::Status { connected: false, .. } =
-            send_ipc(&manager_tx, IpcRequest::Status).await
+        if let IpcResponse::Status {
+            connected: false, ..
+        } = send_ipc(&manager_tx, IpcRequest::Status).await
         {
             disconnected_in_manager = true;
             break;
         }
         time::sleep(Duration::from_millis(25)).await;
     }
-    assert!(disconnected_in_manager, "Manager did not clear closed session");
+    assert!(
+        disconnected_in_manager,
+        "Manager did not clear closed session"
+    );
 }
 
 #[tokio::test]
@@ -337,7 +344,11 @@ async fn test_handshake_disconnect_returns_error() {
 
     let (server_sk, server_pk) = secp256k1::generate_keypair(&mut secp256k1::rand::rng());
     let server_uncompressed = server_pk.serialize_uncompressed();
-    let enode_url = format!("enode://{}@{}", hex::encode(&server_uncompressed[1..65]), addr);
+    let enode_url = format!(
+        "enode://{}@{}",
+        hex::encode(&server_uncompressed[1..65]),
+        addr
+    );
 
     let server_task = tokio::spawn(async move {
         let (tcp, _) = listener.accept().await.unwrap();

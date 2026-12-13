@@ -313,7 +313,10 @@ impl PeerSession {
             && protocol.as_deref() == Some("eth")
             && relative_id == Some(ETH_STATUS_MSG_ID)
         {
-            info!(msg_id = format!("0x{msg_id:02x}"), "Auto-mirroring eth Status");
+            info!(
+                msg_id = format!("0x{msg_id:02x}"),
+                "Auto-mirroring eth Status"
+            );
             if let Err(e) = self
                 .send_frame(msg_id, &payload, CompressionMode::Auto)
                 .await

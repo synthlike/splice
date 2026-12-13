@@ -405,9 +405,7 @@ async fn handle_eth(cmd: EthCommands) -> Result<()> {
                     B256::from_str(&origin).context("invalid 32-byte block hash")?,
                 )
             } else {
-                BlockHashOrNumber::Number(
-                    origin.parse::<u64>().context("invalid block number")?,
-                )
+                BlockHashOrNumber::Number(origin.parse::<u64>().context("invalid block number")?)
             };
             let msg = GetBlockHeaders {
                 request_id,
@@ -691,9 +689,9 @@ fn decode_hex_bytes(s: &str) -> Result<Vec<u8>> {
 fn parse_capabilities(list: &[String]) -> Result<Vec<Capability>> {
     list.iter()
         .map(|entry| {
-            let (name, ver) = entry
-                .split_once('/')
-                .ok_or_else(|| anyhow!("invalid capability '{entry}', expected <name>/<version>"))?;
+            let (name, ver) = entry.split_once('/').ok_or_else(|| {
+                anyhow!("invalid capability '{entry}', expected <name>/<version>")
+            })?;
             let version = ver
                 .parse::<u64>()
                 .with_context(|| format!("invalid capability version in '{entry}'"))?;

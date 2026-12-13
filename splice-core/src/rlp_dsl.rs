@@ -55,8 +55,8 @@ fn encode_value(val: &Value, out: &mut Vec<u8>) -> Result<(), RlpDslError> {
                 } else {
                     hex_part.to_string()
                 };
-                let bytes = hex::decode(&normalized)
-                    .map_err(|e| RlpDslError::InvalidHex(s.clone(), e))?;
+                let bytes =
+                    hex::decode(&normalized).map_err(|e| RlpDslError::InvalidHex(s.clone(), e))?;
                 bytes.as_slice().encode(out);
             } else {
                 s.as_bytes().encode(out);
